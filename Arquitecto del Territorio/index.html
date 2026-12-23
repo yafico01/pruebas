@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arquitecto del Territorio - Planos para Once Human</title>
+<style>
+:root {
+  --bg: #15100d;
+  --panel: #241b15;
+  --panel2: #33271e;
+  --text: #f3e5cf;
+  --muted: #bea789;
+  --accent: #d69a53;
+  --accent2: #7c512d;
+  --overlay: #4dc0b5;
+  --overlay-bg: rgba(77, 192, 181, 0.18);
+  --danger: #b65347;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: radial-gradient(circle at top, #2b2119, var(--bg));
+  color: var(--text);
+  font-family: Arial, Helvetica, sans-serif;
+  overflow: hidden;
+}
+
+header {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  background: rgba(18, 13, 10, 0.95);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+h1 { margin: 0; font-size: 18px; color: var(--accent); white-space: nowrap; }
+.sub { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+.toolbar {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.zoom-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 9px;
+  padding: 2px 4px;
+}
+
+.zoom-label {
+  min-width: 46px;
+  text-align: center;
+  font-size: 12px;
+  color: #ffd89e;
+  font-variant-numeric: tabular-nums;
+}
+
+button, select {
+  background: var(--panel2);
+  color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+button:hover { border-color: var(--accent); background: #3d2f24; }
+button.active { background: var(--accent2); border-color: var(--accent); }
+button.overlay-btn.active { background: var(--overlay-bg); border-color: var(--overlay); color: #bffaf4; }
+button.danger { background: rgba(182, 83, 71, 0.25); border-color: rgba(182, 83, 71, 0.65); }
+button.danger:hover { background: rgba(182, 83, 71, 0.45); }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+#app {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  height: calc(100vh - 60px);
+}
+
+aside {
+  background: rgba(29, 22, 17, 0.93);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 14px;
+  overflow-y: auto;
+}
+
+.card {
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.card.overlay-card {
+  border-color: rgba(77, 192, 181, 0.4);
+  background: rgba(77, 192, 181, 0.06);
+}
+
+.card h2 { margin: 0 0 10px; font-size: 14px; color: var(--accent); }
+.card.overlay-card h2 { color: var(--overlay); }
+.hint { font-size: 12px; line-height: 1.45; color: var(--muted); }
+
+.palette {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.btn-shape {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  text-align: center;
+  font-size: 11px;
+}
+
+.btn-shape svg { width: 32px; height: 32px; }
+
+.btn-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.btn-row button { flex: 1; min-width: 70px; padding: 6px 8px; font-size: 11px; }
+
+.slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.slider-row input[type="range"] { flex: 1; accent-color: var(--overlay); }
+
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.stat {
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.stat b { display: block; color: #ffd89e; font-size: 18px; margin-top: 2px; }
+
+#wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #120e0b;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+
+.mode-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  background: rgba(18, 13, 10, 0.85);
+  border: 1px solid rgba(255,255,255,0.15);
+  pointer-events: none;
+}
+
+kbd {
+  background: #120d09;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  padding: 2px 5px;
+  font-size: 11px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Arquitecto del Territorio</h1>
+    <div class="sub">Planos y Estructuras · Once Human</div>
+  </div>
+  <div class="toolbar">
+    <div class="zoom-group" title="Controles de zoom">
+      <button id="btnZoomOut" title="Alejar">−</button>
+      <span class="zoom-label" id="zoomVal">100%</span>
+      <button id="btnZoomIn" title="Acercar">+</button>
+      <button id="btnZoomReset" title="Restablecer zoom a 100%">100%</button>
+    </div>
+    <button id="btnFitTerritory" title="Ajustar vista para ver todo el marco 18×18">🗺️ Ver 18×18</button>
+    <button id="btnSelectMode" title="Arrastra para encerrar varias piezas">⬚ Seleccionar Grupo</button>
+    <button id="btnMoveOverlay" class="overlay-btn" title="Mover la capa comparativa libremente encima">✛ Mover Capa</button>
+    <button id="btnExport">💾 Guardar Imagen</button>
+    <button id="btnUndo">↶ Deshacer</button>
+    <button id="btnRedo">↷ Rehacer</button>
+    <button id="btnCenter">🎯 Centrar</button>
+    <button id="btnClear" class="danger">🗑️ Limpiar</button>
+  </div>
+</header>
+
+<div id="app">
+  <aside>
+    <div class="card">
+      <h2>Piezas Disponibles</h2>
+      <div class="palette">
+        <button class="btn-shape active" data-shape="tri_sm">
+          <svg viewBox="-35 -35 70 70">
+            <polygon points="0,-28.87 25,14.43 -25,14.43" fill="rgba(208,151,70,0.85)" stroke="#ffe0a0" stroke-width="2"/>
+          </svg>
+          Triángulo Pequeño
+        </button>
+        <button class="btn-shape" data-shape="tri_lg">
+          <svg viewBox="-60 -60 120 120">
+            <polygon points="0,-57.74 50,28.87 -50,28.87" fill="rgba(214,100,50,0.85)" stroke="#ffb090" stroke-width="2"/>
+          </svg>
+          Triángulo Grande
+        </button>
+        <button class="btn-shape" data-shape="sq_sm">
+          <svg viewBox="-35 -35 70 70">
+            <rect x="-25" y="-25" width="50" height="50" fill="rgba(160,105,50,0.85)" stroke="#ffd090" stroke-width="2"/>
+          </svg>
+          Cuadrado Pequeño
+        </button>
+        <button class="btn-shape" data-shape="rect">
+          <svg viewBox="-60 -35 120 70">
+            <rect x="-50" y="-25" width="100" height="50" fill="rgba(60,140,90,0.85)" stroke="#90ffb0" stroke-width="2"/>
+          </svg>
+          Rectángulo
+        </button>
+        <button class="btn-shape" data-shape="sq_lg">
+          <svg viewBox="-60 -60 120 120">
+            <rect x="-50" y="-50" width="100" height="100" fill="rgba(140,60,140,0.85)" stroke="#f0b0ff" stroke-width="2"/>
+          </svg>
+          Cuadrado Grande
+        </button>
+        <button class="btn-shape" data-shape="curve_out">
+          <svg viewBox="-60 -60 120 120">
+            <path d="M -45,-45 L 45,-45 A 90,90 0 0,1 -45,45 Z" fill="rgba(90,150,210,0.85)" stroke="#b8dcff" stroke-width="2"/>
+          </svg>
+          Cuadrante Convexo
+        </button>
+        <button class="btn-shape" data-shape="curve_in">
+          <svg viewBox="-60 -60 120 120">
+            <path d="M -45,-45 L 45,-45 L 45,45 A 90,90 0 0,0 -45,-45 Z" fill="rgba(75,185,165,0.85)" stroke="#b6fff0" stroke-width="2"/>
+          </svg>
+          Esquina Cóncava
+        </button>
+      </div>
+    </div>
+
+    <div class="card overlay-card">
+      <h2>Capa de Comparación (Encima)</h2>
+      <div class="hint" id="selInfo">Grupo seleccionado: <b>0</b> piezas</div>
+      <div class="btn-row">
+        <button id="btnCopyOverlay" disabled>📋 Copiar a Capa</button>
+        <button id="btnCutOverlay" disabled>↗ Mover a Capa</button>
+      </div>
+      <div class="btn-row">
+        <button id="btnAlignCenters" disabled>🎯 Alinear Centros</button>
+        <button id="btnToggleOverlay" disabled>👁 Ocultar</button>
+      </div>
+      <div class="btn-row">
+        <button id="btnRotLeft" disabled>↺ -15°</button>
+        <button id="btnRotRight" disabled>↻ +15°</button>
+        <button id="btnRot30" disabled>↻ +30°</button>
+      </div>
+      <div class="slider-row">
+        <span>Opacidad</span>
+        <input type="range" id="overlayOpacity" min="0.1" max="1" step="0.05" value="0.55">
+        <span id="opacityVal">55%</span>
+      </div>
+      <div class="btn-row">
+        <button id="btnClearOverlay" class="danger" disabled>🗑️ Quitar Capa</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Controles Rápidos</h2>
+      <div class="hint">
+- <b>Clic Izq.</b>: Colocar / seleccionar pieza.<br>
+- <b>⬚ Seleccionar Grupo</b> (o <kbd>Alt</kbd>+arrastrar): Encerrar varias piezas.<br>
+- <b>✛ Mover Capa</b>: Arrastra libremente la capa encima sin imán.<br>
+- <b>R / Rueda</b>: Rotar pieza o capa activa.<br>
+- <b>Supr / Clic Der.</b>: Eliminar pieza.<br>
+- <b><kbd>Shift</kbd> + Arrastrar / Clic medio</b>: Mover vista.<br>
+- <b><kbd>Ctrl</kbd> + Z / Y</b>: Deshacer / Rehacer.
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Resumen de Estructura (Base)</h2>
+      <div class="stats">
+        <div class="stat">Triángulos Peq.: <b id="cnt_tri_sm">0</b></div>
+        <div class="stat">Triángulos Gdes.: <b id="cnt_tri_lg">0</b></div>
+        <div class="stat">Cuadrados Peq.: <b id="cnt_sq_sm">0</b></div>
+        <div class="stat">Rectángulos: <b id="cnt_rect">0</b></div>
+        <div class="stat">Cuadrados Gdes.: <b id="cnt_sq_lg">0</b></div>
+        <div class="stat">Cuad. Convexos: <b id="cnt_curve_out">0</b></div>
+        <div class="stat">Esq. Cóncavas: <b id="cnt_curve_in">0</b></div>
+        <div class="stat">Piezas Totales: <b id="cnt_total">0</b></div>
+      </div>
+    </div>
+  </aside>
+
+  <div id="wrap">
+    <canvas id="cv"></canvas>
+    <div class="mode-badge" id="modeBadge">Modo: Construir</div>
+  </div>
+</div>
+
+<script>
+const S = 60;
+const CELL_LARGE = 2 * S; // 1 cuadro grande = 2S
+const GRID_MARGIN_CELLS = 24; // 24x24 margen navegable
+const GRID_TERRITORY_CELLS = 18; // 18x18 guía interior
+const MARGIN_HALF = (GRID_MARGIN_CELLS * CELL_LARGE) / 2;
+const TERRITORY_HALF = (GRID_TERRITORY_CELLS * CELL_LARGE) / 2;
+
+function rotatePoint(p, rad) {
+  const cos = Math.cos(rad), sin = Math.sin(rad);
+  return { x: p.x * cos - p.y * sin, y: p.x * sin + p.y * cos };
+}
+
+function rotatePoints(pts, rad) {
+  const cos = Math.cos(rad), sin = Math.sin(rad);
+  return pts.map(p => ({ x: p.x * cos - p.y * sin, y: p.x * sin + p.y * cos }));
+}
+
+function getCentroid(pts) {
+  let sx = 0, sy = 0;
+  for (const p of pts) { sx += p.x; sy += p.y; }
+  return { x: sx / pts.length, y: sy / pts.length };
+}
+
+function buildConvexQuadrant(size, steps = 16) {
+  const h = size / 2;
+  const cx = -h, cy = -h;
+  const raw = [{ x: cx, y: cy }];
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * (Math.PI / 2);
+    raw.push({ x: cx + Math.cos(a) * size, y: cy + Math.sin(a) * size });
+  }
+  const offset = getCentroid(raw);
+  return {
+    verts: raw.map(p => ({ x: p.x - offset.x, y: p.y - offset.y })),
+    offset
+  };
+}
+
+function buildConcaveCorner(size, steps = 16) {
+  const h = size / 2;
+  const cx = -h, cy = -h;
+  const raw = [{ x: h, y: h }];
+  for (let i = steps; i >= 0; i--) {
+    const a = (i / steps) * (Math.PI / 2);
+    raw.push({ x: cx + Math.cos(a) * size, y: cy + Math.sin(a) * size });
+  }
+  const offset = getCentroid(raw);
+  return {
+    verts: raw.map(p => ({ x: p.x - offset.x, y: p.y - offset.y })),
+    offset
+  };
+}
+
+const CURVE_OUT_DATA = buildConvexQuadrant(2 * S, 16);
+const CURVE_IN_DATA = buildConcaveCorner(2 * S, 16);
+const CURVE_OUT_BASE = CURVE_OUT_DATA.verts;
+const CURVE_IN_BASE = CURVE_IN_DATA.verts;
+
+function getCurveSquareOffset(type) {
+  if (type === 'curve_out') return CURVE_OUT_DATA.offset;
+  if (type === 'curve_in') return CURVE_IN_DATA.offset;
+  return { x: 0, y: 0 };
+}
+
+function getCurveSquareCenter(type, x, y, angle) {
+  const off = rotatePoint(getCurveSquareOffset(type), angle);
+  return { x: x - off.x, y: y - off.y };
+}
+
+function getPiecePosFromSquareCenter(type, sqCx, sqCy, angle) {
+  const off = rotatePoint(getCurveSquareOffset(type), angle);
+  return { x: sqCx + off.x, y: sqCy + off.y };
+}
+
+function isComplementaryCurvePair(typeA, xA, yA, angA, typeB, xB, yB, angB) {
+  if (!((typeA === 'curve_out' && typeB === 'curve_in') || (typeA === 'curve_in' && typeB === 'curve_out'))) {
+    return false;
+  }
+  if (normalizeAngleDiff(angA, angB) > 0.08) return false;
+  const cA = getCurveSquareCenter(typeA, xA, yA, angA);
+  const cB = getCurveSquareCenter(typeB, xB, yB, angB);
+  return Math.hypot(cA.x - cB.x, cA.y - cB.y) < 4;
+}
+
+const SHAPES = {
+  tri_sm: {
+    name: 'Triángulo Pequeño',
+    color: 'rgba(208, 151, 70, 0.85)',
+    stroke: '#ffe0a0',
+    countKey: 'cnt_tri_sm',
+    getLocalVertices: (angle = 0) => {
+      const h = (Math.sqrt(3)/2) * S;
+      return rotatePoints([
+        { x: 0, y: -2/3 * h },
+        { x: S/2, y: 1/3 * h },
+        { x: -S/2, y: 1/3 * h }
+      ], angle);
+    }
+  },
+  tri_lg: {
+    name: 'Triángulo Grande',
+    color: 'rgba(214, 100, 50, 0.85)',
+    stroke: '#ffb090',
+    countKey: 'cnt_tri_lg',
+    getLocalVertices: (angle = 0) => {
+      const L = 2 * S;
+      const h = (Math.sqrt(3)/2) * L;
+      return rotatePoints([
+        { x: 0, y: -2/3 * h },
+        { x: L/2, y: 1/3 * h },
+        { x: -L/2, y: 1/3 * h }
+      ], angle);
+    }
+  },
+  sq_sm: {
+    name: 'Cuadrado Pequeño',
+    color: 'rgba(160, 105, 50, 0.85)',
+    stroke: '#ffd090',
+    countKey: 'cnt_sq_sm',
+    getLocalVertices: (angle = 0) => {
+      const half = S / 2;
+      return rotatePoints([
+        { x: -half, y: -half },
+        { x: half, y: -half },
+        { x: half, y: half },
+        { x: -half, y: half }
+      ], angle);
+    }
+  },
+  rect: {
+    name: 'Rectángulo',
+    color: 'rgba(60, 140, 90, 0.85)',
+    stroke: '#90ffb0',
+    countKey: 'cnt_rect',
+    getLocalVertices: (angle = 0) => {
+      const w = 2 * S, h = S;
+      return rotatePoints([
+        { x: -w/2, y: -h/2 },
+        { x: w/2, y: -h/2 },
+        { x: w/2, y: h/2 },
+        { x: -w/2, y: h/2 }
+      ], angle);
+    }
+  },
+  sq_lg: {
+    name: 'Cuadrado Grande',
+    color: 'rgba(140, 60, 140, 0.85)',
+    stroke: '#f0b0ff',
+    countKey: 'cnt_sq_lg',
+    getLocalVertices: (angle = 0) => {
+      const half = S;
+      return rotatePoints([
+        { x: -half, y: -half },
+        { x: half, y: -half },
+        { x: half, y: half },
+        { x: -half, y: half }
+      ], angle);
+    }
+  },
+  curve_out: {
+    name: 'Cuadrante Convexo',
+    color: 'rgba(90, 150, 210, 0.85)',
+    stroke: '#b8dcff',
+    countKey: 'cnt_curve_out',
+    getLocalVertices: (angle = 0) => rotatePoints(CURVE_OUT_BASE, angle)
+  },
+  curve_in: {
+    name: 'Esquina Cóncava',
+    color: 'rgba(75, 185, 165, 0.85)',
+    stroke: '#b6fff0',
+    countKey: 'cnt_curve_in',
+    getLocalVertices: (angle = 0) => rotatePoints(CURVE_IN_BASE, angle)
+  }
+};
+
+function normalizeAngleDiff(a, b) {
+  let diff = (a - b) % (Math.PI * 2);
+  if (diff > Math.PI) diff -= Math.PI * 2;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return Math.abs(diff);
+}
+
+let pieces = [];
+let undoStack = [];
+let redoStack = [];
+let selectedPieceId = null;
+let selectedIds = new Set();
+let activeShapeType = 'tri_sm';
+let currentAngle = 0;
+
+const rectFaceMode = 'auto';
+
+let mode = 'build';
+let overlayPieces = [];
+let overlayVisible = true;
+let overlayAlpha = 0.55;
+let isDraggingOverlay = false;
+let overlayDragLast = { x: 0, y: 0 };
+
+let isBoxSelecting = false;
+let boxStart = { x: 0, y: 0 };
+let boxEnd = { x: 0, y: 0 };
+
+let panX = 0, panY = 0, zoom = 1;
+let isPanning = false, startPanX = 0, startPanY = 0;
+let isDraggingPiece = false, dragOffsetX = 0, dragOffsetY = 0;
+
+const canvas = document.getElementById('cv');
+const ctx = canvas.getContext('2d');
+const wrap = document.getElementById('wrap');
+const modeBadge = document.getElementById('modeBadge');
+
+function updateZoomUI() {
+  document.getElementById('zoomVal').textContent = Math.round(zoom * 100) + '%';
+}
+
+function setZoomAt(newZoom, anchorX = canvas.width / 2, anchorY = canvas.height / 2) {
+  const clamped = Math.min(Math.max(0.2, newZoom), 3.5);
+  panX = anchorX - (anchorX - panX) * (clamped / zoom);
+  panY = anchorY - (anchorY - panY) * (clamped / zoom);
+  zoom = clamped;
+  clampPanToMargin();
+  updateZoomUI();
+  draw();
+}
+
+function fitTerritoryToView() {
+  const pad = 64;
+  const totalSize = TERRITORY_HALF * 2;
+  const fitZoom = Math.min(
+    (canvas.width - pad) / totalSize,
+    (canvas.height - pad) / totalSize
+  );
+  zoom = Math.min(Math.max(0.2, fitZoom), 3.5);
+  panX = canvas.width / 2;
+  panY = canvas.height / 2;
+  clampPanToMargin();
+  updateZoomUI();
+  draw();
+}
+
+function clampPanToMargin() {
+  const pad = 160 * zoom;
+  const minPanX = canvas.width - MARGIN_HALF * zoom - pad;
+  const maxPanX = MARGIN_HALF * zoom + pad;
+  const minPanY = canvas.height - MARGIN_HALF * zoom - pad;
+  const maxPanY = MARGIN_HALF * zoom + pad;
+  if (minPanX <= maxPanX) panX = Math.min(Math.max(panX, minPanX), maxPanX);
+  if (minPanY <= maxPanY) panY = Math.min(Math.max(panY, minPanY), maxPanY);
+}
+
+function clampWorldToMargin(x, y) {
+  return {
+    x: Math.min(Math.max(x, -MARGIN_HALF), MARGIN_HALF),
+    y: Math.min(Math.max(y, -MARGIN_HALF), MARGIN_HALF)
+  };
+}
+
+function resizeCanvas() {
+  canvas.width = wrap.clientWidth;
+  canvas.height = wrap.clientHeight;
+  if (panX === 0 && panY === 0) {
+    panX = canvas.width / 2;
+    panY = canvas.height / 2;
+  }
+  clampPanToMargin();
+  updateZoomUI();
+  draw();
+}
+window.addEventListener('resize', resizeCanvas);
+
+function getWorldVertices(piece) {
+  const local = SHAPES[piece.type].getLocalVertices(piece.angle);
+  return local.map(p => ({ x: p.x + piece.x, y: p.y + piece.y }));
+}
+
+function getBoundsCenter(list) {
+  if (!list || list.length === 0) return { x: 0, y: 0 };
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const piece of list) {
+    for (const v of getWorldVertices(piece)) {
+      if (v.x < minX) minX = v.x;
+      if (v.x > maxX) maxX = v.x;
+      if (v.y < minY) minY = v.y;
+      if (v.y > maxY) maxY = v.y;
+    }
+  }
+  return { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+}
+
+function getEdgesWithMeta(vertices, isCurveShape = false) {
+  const edges = [];
+  for (let i = 0; i < vertices.length; i++) {
+    const p1 = vertices[i];
+    const p2 = vertices[(i + 1) % vertices.length];
+    const dx = p2.x - p1.x;
+    const dy = p2.y - p1.y;
+    const totalLen = Math.hypot(dx, dy);
+    if (totalLen < 1) continue;
+    if (isCurveShape && totalLen < S * 0.45) continue;
+
+    const angle = Math.atan2(dy, dx);
+    const isShortFace = totalLen <= S * 1.15;
+    const count = Math.max(1, Math.round(totalLen / S));
+
+    for (let k = 0; k < count; k++) {
+      const sp1 = { x: p1.x + (dx / count) * k, y: p1.y + (dy / count) * k };
+      const sp2 = { x: p1.x + (dx / count) * (k + 1), y: p1.y + (dy / count) * (k + 1) };
+      const mid = { x: (sp1.x + sp2.x) / 2, y: (sp1.y + sp2.y) / 2 };
+      edges.push({ p1: sp1, p2: sp2, totalLen, isShortFace, angle, mid });
+    }
+  }
+  return edges;
+}
+
+function pointInPolygon(pt, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i].x, yi = poly[i].y, xj = poly[j].x, yj = poly[j].y;
+    if (((yi > pt.y) !== (yj > pt.y)) && (pt.x < (xj - xi) * (pt.y - yi) / (yj - yi) + xi)) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function polygonsOverlap(polyA, polyB, tolerance = 0.6) {
+  const polys = [polyA, polyB];
+  for (let p = 0; p < polys.length; p++) {
+    const poly = polys[p];
+    for (let i = 0; i < poly.length; i++) {
+      const p1 = poly[i];
+      const p2 = poly[(i + 1) % poly.length];
+      const normal = { x: p1.y - p2.y, y: p2.x - p1.x };
+      const len = Math.hypot(normal.x, normal.y);
+      if (len === 0) continue;
+      normal.x /= len;
+      normal.y /= len;
+
+      let minA = Infinity, maxA = -Infinity;
+      for (const v of polyA) {
+        const proj = v.x * normal.x + v.y * normal.y;
+        if (proj < minA) minA = proj;
+        if (proj > maxA) maxA = proj;
+      }
+
+      let minB = Infinity, maxB = -Infinity;
+      for (const v of polyB) {
+        const proj = v.x * normal.x + v.y * normal.y;
+        if (proj < minB) minB = proj;
+        if (proj > maxB) maxB = proj;
+      }
+
+      if (maxA <= minB + tolerance || maxB <= minA + tolerance) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+function hasOverlapIgnoringCurvePair(candidateType, candidateX, candidateY, candidateAngle, candidateVerts, tol, ignoreId) {
+  return pieces.some(other => {
+    if (other.id === ignoreId) return false;
+    if (isComplementaryCurvePair(candidateType, candidateX, candidateY, candidateAngle, other.type, other.x, other.y, other.angle)) {
+      return false;
+    }
+    return polygonsOverlap(candidateVerts, getWorldVertices(other), tol);
+  });
+}
+
+function calculateSnappedTransform(type, rawX, rawY, rawAngle, ignoreId = null) {
+  const clamped = clampWorldToMargin(rawX, rawY);
+  rawX = clamped.x;
+  rawY = clamped.y;
+
+  if (pieces.length === 0 || (pieces.length === 1 && pieces[0].id === ignoreId)) {
+    return { x: rawX, y: rawY, angle: rawAngle };
+  }
+
+  let bestAny = null, bestAnyScore = Infinity;
+  const maxEdgeDist = 130;
+  const isCandidateCurve = type === 'curve_out' || type === 'curve_in';
+
+  if (isCandidateCurve) {
+    const oppType = type === 'curve_out' ? 'curve_in' : 'curve_out';
+    for (const piece of pieces) {
+      if (piece.id === ignoreId || piece.type !== oppType) continue;
+      const sqCenter = getCurveSquareCenter(piece.type, piece.x, piece.y, piece.angle);
+      const snapPos = getPiecePosFromSquareCenter(type, sqCenter.x, sqCenter.y, piece.angle);
+      const dist = Math.hypot(rawX - snapPos.x, rawY - snapPos.y);
+      if (dist > 110) continue;
+
+      const candidateVerts = SHAPES[type].getLocalVertices(piece.angle).map(p => ({ x: p.x + snapPos.x, y: p.y + snapPos.y }));
+      const overlaps = hasOverlapIgnoringCurvePair(type, snapPos.x, snapPos.y, piece.angle, candidateVerts, 0.6, ignoreId);
+      if (overlaps) continue;
+
+      const score = dist * 0.45;
+      if (score < bestAnyScore) {
+        bestAnyScore = score;
+        bestAny = { x: snapPos.x, y: snapPos.y, angle: piece.angle };
+      }
+    }
+  }
+
+  for (const piece of pieces) {
+    if (piece.id === ignoreId) continue;
+    const isTargetCurve = piece.type === 'curve_out' || piece.type === 'curve_in';
+    const targetEdges = getEdgesWithMeta(getWorldVertices(piece), isTargetCurve);
+
+    for (const tEdge of targetEdges) {
+      const edgeDist = Math.hypot(rawX - tEdge.mid.x, rawY - tEdge.mid.y);
+      if (edgeDist > maxEdgeDist) continue;
+
+      const alignAngles = [
+        tEdge.angle + Math.PI,
+        tEdge.angle,
+        tEdge.angle + Math.PI / 2,
+        tEdge.angle - Math.PI / 2
+      ];
+
+      for (const testAngle of alignAngles) {
+        const testLocalVerts = SHAPES[type].getLocalVertices(testAngle);
+        const testEdges = getEdgesWithMeta(testLocalVerts, isCandidateCurve);
+
+        for (const cEdge of testEdges) {
+          const snapX = tEdge.mid.x - cEdge.mid.x;
+          const snapY = tEdge.mid.y - cEdge.mid.y;
+
+          const candidateVerts = testLocalVerts.map(p => ({ x: p.x + snapX, y: p.y + snapY }));
+          const tol = (type === 'rect' && cEdge.isShortFace) ? 1.2 : 0.6;
+          const overlaps = hasOverlapIgnoringCurvePair(type, snapX, snapY, testAngle, candidateVerts, tol, ignoreId);
+          if (overlaps) continue;
+
+          const moveDist = Math.hypot(rawX - snapX, rawY - snapY);
+          const anglePenalty = normalizeAngleDiff(testAngle, rawAngle) * 6;
+          const score = edgeDist * 0.6 + moveDist * 0.25 + anglePenalty;
+
+          if (score < bestAnyScore) {
+            bestAnyScore = score;
+            bestAny = { x: snapX, y: snapY, angle: testAngle };
+          }
+        }
+      }
+    }
+  }
+
+  return bestAny || { x: rawX, y: rawY, angle: rawAngle };
+}
+
+function saveState() {
+  undoStack.push(JSON.stringify(pieces));
+  if (undoStack.length > 50) undoStack.shift();
+  redoStack = [];
+  updateStats();
+}
+
+function undo() {
+  if (undoStack.length === 0) return;
+  redoStack.push(JSON.stringify(pieces));
+  pieces = JSON.parse(undoStack.pop());
+  selectedPieceId = null;
+  selectedIds.clear();
+  updateStats();
+  updateOverlayUI();
+  draw();
+}
+
+function redo() {
+  if (redoStack.length === 0) return;
+  undoStack.push(JSON.stringify(pieces));
+  pieces = JSON.parse(redoStack.pop());
+  selectedPieceId = null;
+  selectedIds.clear();
+  updateStats();
+  updateOverlayUI();
+  draw();
+}
+
+function updateStats() {
+  const counts = {
+    tri_sm: 0, tri_lg: 0, sq_sm: 0, rect: 0, sq_lg: 0, curve_out: 0, curve_in: 0
+  };
+  pieces.forEach(p => { if (counts[p.type] !== undefined) counts[p.type]++; });
+  for (const k in counts) {
+    document.getElementById(SHAPES[k].countKey).innerText = counts[k];
+  }
+  document.getElementById('cnt_total').innerText = pieces.length;
+}
+
+function setMode(newMode) {
+  mode = newMode;
+  document.getElementById('btnSelectMode').classList.toggle('active', mode === 'select');
+  document.getElementById('btnMoveOverlay').classList.toggle('active', mode === 'overlay');
+  if (mode === 'select') {
+    modeBadge.textContent = 'Modo: ⬚ Arrastra para seleccionar grupo';
+    canvas.style.cursor = 'crosshair';
+  } else if (mode === 'overlay') {
+    modeBadge.textContent = 'Modo: ✛ Arrastra libremente la capa encima (R para rotar)';
+    canvas.style.cursor = 'move';
+  } else {
+    modeBadge.textContent = 'Modo: Construir';
+    canvas.style.cursor = 'crosshair';
+  }
+}
+
+function updateOverlayUI() {
+  const selCount = selectedIds.size > 0 ? selectedIds.size : (selectedPieceId !== null ? 1 : 0);
+  document.getElementById('selInfo').innerHTML = `Grupo seleccionado: <b>${selCount}</b> piezas | En capa: <b>${overlayPieces.length}</b>`;
+  document.getElementById('btnCopyOverlay').disabled = selCount === 0;
+  document.getElementById('btnCutOverlay').disabled = selCount === 0;
+
+  const hasOverlay = overlayPieces.length > 0;
+  document.getElementById('btnAlignCenters').disabled = !hasOverlay || pieces.length === 0;
+  document.getElementById('btnToggleOverlay').disabled = !hasOverlay;
+  document.getElementById('btnToggleOverlay').textContent = overlayVisible ? '👁 Ocultar' : '👁 Mostrar';
+  document.getElementById('btnRotLeft').disabled = !hasOverlay;
+  document.getElementById('btnRotRight').disabled = !hasOverlay;
+  document.getElementById('btnRot30').disabled = !hasOverlay;
+  document.getElementById('btnClearOverlay').disabled = !hasOverlay;
+}
+
+function rotateOverlay(deltaRad) {
+  if (overlayPieces.length === 0) return;
+  const c = getBoundsCenter(overlayPieces);
+  const cos = Math.cos(deltaRad), sin = Math.sin(deltaRad);
+  overlayPieces.forEach(p => {
+    const dx = p.x - c.x, dy = p.y - c.y;
+    p.x = c.x + dx * cos - dy * sin;
+    p.y = c.y + dx * sin + dy * cos;
+    p.angle += deltaRad;
+  });
+  draw();
+}
+
+function drawGridAndBounds() {
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+  ctx.lineWidth = 1 / zoom;
+  ctx.beginPath();
+  for (let i = -GRID_MARGIN_CELLS / 2; i <= GRID_MARGIN_CELLS / 2; i++) {
+    const pos = i * CELL_LARGE;
+    ctx.moveTo(pos, -MARGIN_HALF);
+    ctx.lineTo(pos, MARGIN_HALF);
+    ctx.moveTo(-MARGIN_HALF, pos);
+    ctx.lineTo(MARGIN_HALF, pos);
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(214, 154, 83, 0.35)';
+  ctx.lineWidth = 2 / zoom;
+  ctx.setLineDash([10 / zoom, 6 / zoom]);
+  ctx.strokeRect(-MARGIN_HALF, -MARGIN_HALF, MARGIN_HALF * 2, MARGIN_HALF * 2);
+  ctx.setLineDash([]);
+
+  ctx.strokeStyle = 'rgba(77, 192, 181, 0.55)';
+  ctx.lineWidth = 2 / zoom;
+  ctx.strokeRect(-TERRITORY_HALF, -TERRITORY_HALF, TERRITORY_HALF * 2, TERRITORY_HALF * 2);
+
+  const fontSize = Math.max(11, 13 / zoom);
+  ctx.font = `600 ${fontSize}px Arial, sans-serif`;
+  ctx.textBaseline = 'bottom';
+
+  ctx.fillStyle = 'rgba(77, 192, 181, 0.85)';
+  ctx.fillText('18×18 territorio', -TERRITORY_HALF + 8 / zoom, -TERRITORY_HALF - 5 / zoom);
+
+  ctx.fillStyle = 'rgba(214, 154, 83, 0.78)';
+  ctx.fillText('24×24 margen', -MARGIN_HALF + 8 / zoom, -MARGIN_HALF - 5 / zoom);
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.save();
+  ctx.translate(panX, panY);
+  ctx.scale(zoom, zoom);
+
+  drawGridAndBounds();
+
+  pieces.forEach(piece => {
+    const verts = getWorldVertices(piece);
+    const def = SHAPES[piece.type];
+    const isSelected = piece.id === selectedPieceId || selectedIds.has(piece.id);
+
+    ctx.beginPath();
+    ctx.moveTo(verts[0].x, verts[0].y);
+    for (let i = 1; i < verts.length; i++) ctx.lineTo(verts[i].x, verts[i].y);
+    ctx.closePath();
+
+    ctx.fillStyle = def.color;
+    ctx.fill();
+
+    ctx.strokeStyle = isSelected ? '#4dc0b5' : def.stroke;
+    ctx.lineWidth = isSelected ? 3 : 1.5;
+    ctx.stroke();
+
+    if (isSelected) {
+      ctx.fillStyle = 'rgba(77, 192, 181, 0.25)';
+      ctx.fill();
+    }
+  });
+
+  if (overlayVisible && overlayPieces.length > 0) {
+    ctx.save();
+    ctx.globalAlpha = overlayAlpha;
+    overlayPieces.forEach(piece => {
+      const verts = getWorldVertices(piece);
+      const def = SHAPES[piece.type];
+
+      ctx.beginPath();
+      ctx.moveTo(verts[0].x, verts[0].y);
+      for (let i = 1; i < verts.length; i++) ctx.lineTo(verts[i].x, verts[i].y);
+      ctx.closePath();
+
+      ctx.fillStyle = def.color;
+      ctx.fill();
+
+      ctx.strokeStyle = '#4dc0b5';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    });
+
+    const oc = getBoundsCenter(overlayPieces);
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = '#4dc0b5';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(oc.x - 16, oc.y); ctx.lineTo(oc.x + 16, oc.y);
+    ctx.moveTo(oc.x, oc.y - 16); ctx.lineTo(oc.x, oc.y + 16);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  if (overlayVisible && overlayPieces.length > 0 && pieces.length > 0) {
+    const bc = getBoundsCenter(pieces);
+    ctx.save();
+    ctx.strokeStyle = '#ffd89e';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(bc.x - 14, bc.y - 14); ctx.lineTo(bc.x + 14, bc.y + 14);
+    ctx.moveTo(bc.x + 14, bc.y - 14); ctx.lineTo(bc.x - 14, bc.y + 14);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  if (isBoxSelecting) {
+    const x = Math.min(boxStart.x, boxEnd.x), y = Math.min(boxStart.y, boxEnd.y);
+    const w = Math.abs(boxEnd.x - boxStart.x), h = Math.abs(boxEnd.y - boxStart.y);
+    ctx.fillStyle = 'rgba(77, 192, 181, 0.15)';
+    ctx.strokeStyle = '#4dc0b5';
+    ctx.lineWidth = 1.5 / zoom;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeRect(x, y, w, h);
+  }
+
+  ctx.restore();
+}
+
+function screenToWorld(sx, sy) {
+  return { x: (sx - panX) / zoom, y: (sy - panY) / zoom };
+}
+
+canvas.addEventListener('mousedown', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const world = screenToWorld(mx, my);
+
+  if (e.button === 1 || e.shiftKey) {
+    isPanning = true; startPanX = mx - panX; startPanY = my - panY; return;
+  }
+  if (e.button === 0 && (mode === 'select' || e.altKey)) {
+    isBoxSelecting = true; boxStart = world; boxEnd = world; return;
+  }
+  if (e.button === 0 && mode === 'overlay' && overlayPieces.length > 0) {
+    isDraggingOverlay = true; overlayDragLast = world; return;
+  }
+
+  if (e.button === 0) {
+    let clickedPiece = null;
+    for (let i = pieces.length - 1; i >= 0; i--) {
+      if (pointInPolygon(world, getWorldVertices(pieces[i]))) { clickedPiece = pieces[i]; break; }
+    }
+    if (clickedPiece) {
+      selectedIds.clear(); selectedPieceId = clickedPiece.id;
+      isDraggingPiece = true; dragOffsetX = world.x - clickedPiece.x; dragOffsetY = world.y - clickedPiece.y;
+      saveState();
+    } else {
+      saveState(); selectedIds.clear();
+      const snap = calculateSnappedTransform(activeShapeType, world.x, world.y, currentAngle);
+      const newPiece = { id: Date.now() + Math.random(), type: activeShapeType, x: snap.x, y: snap.y, angle: snap.angle };
+      pieces.push(newPiece); selectedPieceId = newPiece.id;
+      if (mode === 'build') modeBadge.textContent = 'Modo: Construir';
+    }
+    updateOverlayUI(); draw();
+  } else if (e.button === 2) {
+    for (let i = pieces.length - 1; i >= 0; i--) {
+      if (pointInPolygon(world, getWorldVertices(pieces[i]))) {
+        saveState(); selectedIds.delete(pieces[i].id); pieces.splice(i, 1); selectedPieceId = null;
+        updateOverlayUI(); draw(); break;
+      }
+    }
+  }
+});
+
+canvas.addEventListener('mousemove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const world = screenToWorld(mx, my);
+
+  if (isPanning) {
+    panX = mx - startPanX;
+    panY = my - startPanY;
+    clampPanToMargin();
+    draw();
+    return;
+  }
+  if (isBoxSelecting) { boxEnd = world; draw(); return; }
+  if (isDraggingOverlay) {
+    const dx = world.x - overlayDragLast.x, dy = world.y - overlayDragLast.y;
+    overlayPieces.forEach(p => { p.x += dx; p.y += dy; });
+    overlayDragLast = world; draw(); return;
+  }
+  if (isDraggingPiece && selectedPieceId !== null) {
+    const piece = pieces.find(p => p.id === selectedPieceId);
+    if (piece) {
+      const snap = calculateSnappedTransform(piece.type, world.x - dragOffsetX, world.y - dragOffsetY, piece.angle, piece.id);
+      piece.x = snap.x; piece.y = snap.y; piece.angle = snap.angle;
+      if (mode === 'build') modeBadge.textContent = 'Modo: Construir';
+      draw();
+    }
+  }
+});
+
+window.addEventListener('mouseup', () => {
+  if (isBoxSelecting) {
+    isBoxSelecting = false;
+    const minX = Math.min(boxStart.x, boxEnd.x), maxX = Math.max(boxStart.x, boxEnd.x);
+    const minY = Math.min(boxStart.y, boxEnd.y), maxY = Math.max(boxStart.y, boxEnd.y);
+    selectedIds.clear(); selectedPieceId = null;
+    pieces.forEach(p => { if (p.x >= minX && p.x <= maxX && p.y >= minY && p.y <= maxY) selectedIds.add(p.id); });
+    updateOverlayUI(); draw();
+  }
+  isPanning = false; isDraggingPiece = false; isDraggingOverlay = false;
+});
+
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  if (mode === 'overlay' && overlayPieces.length > 0) { rotateOverlay((e.deltaY > 0 ? 1 : -1) * (Math.PI / 12)); return; }
+  if (selectedPieceId !== null) {
+    const piece = pieces.find(p => p.id === selectedPieceId);
+    if (piece) { piece.angle += (e.deltaY > 0 ? 1 : -1) * (Math.PI / 6); draw(); return; }
+  }
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
+  setZoomAt(zoom * zoomFactor, mx, my);
+}, { passive: false });
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Delete' || e.key === 'Backspace') {
+    if (selectedIds.size > 0) { saveState(); pieces = pieces.filter(p => !selectedIds.has(p.id)); selectedIds.clear(); updateOverlayUI(); draw(); }
+    else if (selectedPieceId !== null) { saveState(); pieces = pieces.filter(p => p.id !== selectedPieceId); selectedPieceId = null; updateOverlayUI(); draw(); }
+  } else if (e.key === 'r' || e.key === 'R') {
+    if (mode === 'overlay' && overlayPieces.length > 0) rotateOverlay(Math.PI / 12);
+    else if (selectedPieceId !== null) { const p = pieces.find(x => x.id === selectedPieceId); if (p) { p.angle += Math.PI / 6; draw(); } }
+    else currentAngle += Math.PI / 6;
+  } else if (e.ctrlKey && (e.key === 'z' || e.key === 'Z')) undo();
+  else if (e.ctrlKey && (e.key === 'y' || e.key === 'Y')) redo();
+});
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+document.querySelectorAll('.btn-shape').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.btn-shape').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeShapeType = btn.dataset.shape;
+    selectedPieceId = null; selectedIds.clear();
+    setMode('build'); updateOverlayUI(); draw();
+  });
+});
+
+document.getElementById('btnZoomIn').addEventListener('click', () => setZoomAt(zoom * 1.15));
+document.getElementById('btnZoomOut').addEventListener('click', () => setZoomAt(zoom / 1.15));
+document.getElementById('btnZoomReset').addEventListener('click', () => { zoom = 1; clampPanToMargin(); updateZoomUI(); draw(); });
+document.getElementById('btnFitTerritory').addEventListener('click', fitTerritoryToView);
+
+document.getElementById('btnSelectMode').addEventListener('click', () => setMode(mode === 'select' ? 'build' : 'select'));
+document.getElementById('btnMoveOverlay').addEventListener('click', () => { if (overlayPieces.length) setMode(mode === 'overlay' ? 'build' : 'overlay'); });
+
+function getSelectedList() {
+  if (selectedIds.size > 0) return pieces.filter(p => selectedIds.has(p.id));
+  if (selectedPieceId !== null) return pieces.filter(p => p.id === selectedPieceId);
+  return [];
+}
+
+document.getElementById('btnCopyOverlay').addEventListener('click', () => {
+  const list = getSelectedList(); if (!list.length) return;
+  overlayPieces = list.map(p => ({ ...p, id: Date.now() + Math.random() }));
+  overlayVisible = true; selectedIds.clear(); selectedPieceId = null;
+  setMode('overlay'); updateOverlayUI(); draw();
+});
+
+document.getElementById('btnCutOverlay').addEventListener('click', () => {
+  const list = getSelectedList(); if (!list.length) return;
+  saveState();
+  const ids = new Set(list.map(p => p.id));
+  overlayPieces = list.map(p => ({ ...p }));
+  pieces = pieces.filter(p => !ids.has(p.id));
+  overlayVisible = true; selectedIds.clear(); selectedPieceId = null;
+  updateStats(); setMode('overlay'); updateOverlayUI(); draw();
+});
+
+document.getElementById('btnAlignCenters').addEventListener('click', () => {
+  if (!overlayPieces.length || !pieces.length) return;
+  const bc = getBoundsCenter(pieces), oc = getBoundsCenter(overlayPieces);
+  const dx = bc.x - oc.x, dy = bc.y - oc.y;
+  overlayPieces.forEach(p => { p.x += dx; p.y += dy; });
+  draw();
+});
+
+document.getElementById('btnToggleOverlay').addEventListener('click', () => { overlayVisible = !overlayVisible; updateOverlayUI(); draw(); });
+document.getElementById('btnRotLeft').addEventListener('click', () => rotateOverlay(-Math.PI / 12));
+document.getElementById('btnRotRight').addEventListener('click', () => rotateOverlay(Math.PI / 12));
+document.getElementById('btnRot30').addEventListener('click', () => rotateOverlay(Math.PI / 6));
+
+document.getElementById('overlayOpacity').addEventListener('input', (e) => {
+  overlayAlpha = parseFloat(e.target.value);
+  document.getElementById('opacityVal').textContent = Math.round(overlayAlpha * 100) + '%';
+  draw();
+});
+
+document.getElementById('btnClearOverlay').addEventListener('click', () => {
+  overlayPieces = []; if (mode === 'overlay') setMode('build'); updateOverlayUI(); draw();
+});
+
+document.getElementById('btnUndo').addEventListener('click', undo);
+document.getElementById('btnRedo').addEventListener('click', redo);
+document.getElementById('btnClear').addEventListener('click', () => {
+  if (confirm('¿Deseas borrar todo el plano actual?')) {
+    saveState(); pieces = []; selectedPieceId = null; selectedIds.clear(); updateOverlayUI(); draw();
+  }
+});
+document.getElementById('btnCenter').addEventListener('click', () => { panX = canvas.width / 2; panY = canvas.height / 2; zoom = 1; updateZoomUI(); draw(); });
+
+document.getElementById('btnExport').addEventListener('click', () => {
+  const prevSelected = selectedPieceId;
+  const prevSet = new Set(selectedIds);
+  selectedPieceId = null; selectedIds.clear(); draw();
+  const link = document.createElement('a');
+  link.download = 'plano-arquitecto-territorio.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+  selectedPieceId = prevSelected; selectedIds = prevSet; draw();
+});
+
+updateOverlayUI();
+resizeCanvas();
+</script>
+</body>
+</html>
