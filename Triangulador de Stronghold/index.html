@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculadora de Stronghold - Minecraft Java</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Triangulador de Stronghold</h1>
+
+      <h2>Lanzamiento 1</h2>
+      <input type="text" class="f3-box" placeholder="Pega aquí F3+C del tiro 1 (opcional)" oninput="parseF3C(this.value, 1)">
+      <div class="row">
+        <label>X₁ <input type="number" step="any" id="x1" value="16"></label>
+        <label>Z₁ <input type="number" step="any" id="z1" value="-118"></label>
+        <label>Ángulo 1 <input type="number" step="any" id="ang1" value="38.9"></label>
+      </div>
+
+      <h2>Lanzamiento 2</h2>
+      <input type="text" class="f3-box" placeholder="Pega aquí F3+C del tiro 2 (opcional)" oninput="parseF3C(this.value, 2)">
+      <div class="row">
+        <label>X₂ <input type="number" step="any" id="x2" value="-184"></label>
+        <label>Z₂ <input type="number" step="any" id="z2" value="-118"></label>
+        <label>Ángulo 2 <input type="number" step="any" id="ang2" value="33.6"></label>
+      </div>
+
+      <button onclick="calcular()">Calcular Stronghold</button>
+      <div id="resultado" class="result-box"></div>
+    </div>
+
+    <div class="card">
+      <h1>Mapa Táctico (Plano XZ)</h1>
+      <canvas id="mapa" width="480" height="390"></canvas>
+      <div class="legend">
+        <span class="legend-item"><i class="icon-eye"></i>Ojo de Ender (Lanzamientos)</span>
+        <span class="legend-item"><i class="icon-portal"></i>Portal del End (Stronghold)</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
